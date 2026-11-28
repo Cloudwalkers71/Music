@@ -2,21 +2,23 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// OLED Dark Canvas & Glass Surfaces
-val OledBlack = Color(0xFF05050A)
-val ObsidianSurface = Color(0xFF0C0D16)
-val GlassSurface = Color(0xFF131524)
-val GlassElevated = Color(0xFF1B1E32)
-val GlassBorder = Color(0x1AFFFFFF)
+// Liquid Glass Abyssal Sapphire Canvas & Translucent Frosted Surfaces
+val OledBlack = Color(0xFF030712)
+val AbyssNavy = Color(0xFF071429)
+val ObsidianSurface = Color(0xBD091426)
+val GlassSurface = Color(0x7A0F2038)
+val GlassElevated = Color(0xE0132642)
+val GlassBorder = Color(0x3DBAE6FD)
+val GlassHighlight = Color(0x2BFFFFFF)
 
-// Neon Accents
-val ElectricViolet = Color(0xFF8B5CF6)
-val HyperCyan = Color(0xFF06B6D4)
-val PulseMagenta = Color(0xFFEC4899)
-val EmeraldMint = Color(0xFF10B981)
-val AmberGold = Color(0xFFF59E0B)
+// Iridescent Liquid Prism Accents
+val ElectricViolet = Color(0xFF6370FF) // Iridescent Cobalt-Indigo
+val HyperCyan = Color(0xFF28EAD8)      // Glacial Aqua
+val PulseMagenta = Color(0xFFFF66B2)   // Liquid Rose-Coral
+val EmeraldMint = Color(0xFF34EFA6)    // Bioluminescent Seafoam
+val AmberGold = Color(0xFFFFBC52)      // Sunset Refraction
 
-// Text Hierarchy
-val TextPrimary = Color(0xFFF8FAFC)
-val TextSecondary = Color(0xFF94A3B8)
-val TextMuted = Color(0xFF64748B)
+// Ice-Crystal Text Hierarchy
+val TextPrimary = Color(0xFFF5F9FF)
+val TextSecondary = Color(0xFFA9BDD8)
+val TextMuted = Color(0xFF6F86A6)

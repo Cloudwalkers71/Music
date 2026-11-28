@@ -24,14 +24,16 @@ fun rememberRhythmFrameTick(
     analyzer: VisualizerAnalyzer,
     isPlaying: Boolean,
     bassGainHint: Float,
-    trebleGainHint: Float
+    trebleGainHint: Float,
+    enabled: Boolean = true
 ): State<Long> {
     val frameTick = remember { mutableLongStateOf(0L) }
     val playingState by rememberUpdatedState(isPlaying)
     val bassHintState by rememberUpdatedState(bassGainHint)
     val trebleHintState by rememberUpdatedState(trebleGainHint)
 
-    LaunchedEffect(analyzer) {
+    LaunchedEffect(analyzer, enabled) {
+        if (!enabled) return@LaunchedEffect
         var lastFrameNs = 0L
         while (true) {
             withFrameNanos { frameTimeNs ->

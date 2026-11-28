@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,7 +62,9 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.model.AudioTrack
 import com.example.model.PlaylistSummary
+import com.example.model.SpectrumSnapshot
 import com.example.ui.components.TrackRow
+import com.example.ui.components.fluidPressScale
 import com.example.ui.haptics.LocalHapticController
 import com.example.ui.theme.ElectricViolet
 import com.example.ui.theme.GlassBorder
@@ -77,6 +81,9 @@ fun PlaylistsScreen(
     favoriteTracks: List<AudioTrack>,
     recentTracks: List<AudioTrack>,
     currentTrackId: Long?,
+    isPlaying: Boolean,
+    snapshot: SpectrumSnapshot,
+    frameTick: State<Long>,
     favoriteIds: Set<Long>,
     onCreatePlaylist: (String) -> Unit,
     onRenamePlaylist: (Long, String) -> Unit,
@@ -208,7 +215,10 @@ fun PlaylistsScreen(
                     TrackRow(
                         track = track,
                         isCurrent = track.id == currentTrackId,
+                        isPlaying = isPlaying,
                         isFavorite = track.id in favoriteIds,
+                        snapshot = snapshot,
+                        frameTick = frameTick,
                         onClick = { onPlayTrackList(activeList, idx) },
                         onToggleFavorite = { onToggleFavorite(track) },
                         onPlayNext = { onPlayNext(track) },
@@ -352,8 +362,10 @@ private fun SmartCollectionCard(
     onPlayAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
+            .fluidPressScale(interactionSource, pressedScale = 0.96f)
             .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.linearGradient(
@@ -365,7 +377,11 @@ private fun SmartCollectionCard(
                 color = if (selected) accent else GlassBorder,
                 shape = RoundedCornerShape(20.dp)
             )
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(color = accent),
+                onClick = onClick
+            )
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -396,14 +412,23 @@ private fun PlaylistCard(
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val haptics = LocalHapticController.current
+    val interactionSource = remember { MutableInteractionSource() }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .fluidPressScale(interactionSource, pressedScale = 0.97f)
             .clip(RoundedCornerShape(20.dp))
             .background(GlassSurface.copy(alpha = 0.8f))
             .border(1.dp, GlassBorder, RoundedCornerShape(20.dp))
-            .clickable(onClick = onOpen)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(color = HyperCyan)
+            ) {
+                haptics?.lightClick()
+                onOpen()
+            }
             .padding(12.dp)
             .testTag("playlist_card_${playlist.id}"),
         verticalAlignment = Alignment.CenterVertically,

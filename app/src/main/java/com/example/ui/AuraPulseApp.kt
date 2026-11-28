@@ -6,19 +6,32 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -42,9 +55,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,8 +83,10 @@ import com.example.ui.screens.OpeningSplashScreen
 import com.example.ui.screens.PlaylistDetailScreen
 import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.theme.ElectricViolet
+import com.example.ui.theme.GlassBorder
 import com.example.ui.theme.HyperCyan
 import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.PulseMagenta
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.viewmodel.AuraPulseViewModel
@@ -157,16 +176,18 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
 
         LaunchedEffect(showOpeningSplash) {
             viewModel.onRecordAudioPermissionChanged(hasRecordAudioPermission)
-            if (hasStoragePermission) {
-                viewModel.rescanLibrary()
-            } else if (!showOpeningSplash) {
-                val initialPermissions = buildList {
-                    add(storagePermission)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        add(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                }.toTypedArray()
-                storagePermissionLauncher.launch(initialPermissions)
+            if (!showOpeningSplash) {
+                if (hasStoragePermission) {
+                    viewModel.rescanLibrary()
+                } else {
+                    val initialPermissions = buildList {
+                        add(storagePermission)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            add(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }.toTypedArray()
+                    storagePermissionLauncher.launch(initialPermissions)
+                }
             }
         }
 
@@ -174,7 +195,8 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
             analyzer = viewModel.visualizerAnalyzer,
             isPlaying = playbackState.isPlaying,
             bassGainHint = dspState.bassStrength,
-            trebleGainHint = dspState.trebleStrength
+            trebleGainHint = dspState.trebleStrength,
+            enabled = !showOpeningSplash
         )
 
         var islandExpanded by remember { mutableStateOf(false) }
@@ -188,7 +210,7 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
                     snapshot = viewModel.visualizerAnalyzer.snapshot,
                     frameTick = frameTick,
                     isPlaying = playbackState.isPlaying,
-                    intensityMultiplier = if (isOnNowPlaying) 1.0f else 0.55f,
+                    intensityMultiplier = if (isOnNowPlaying) 1.0f else 0.82f,
                     modifier = Modifier.fillMaxSize()
                 )
 
@@ -196,72 +218,125 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
                     containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     bottomBar = {
-                        if (!useNavigationRail && !isOnNowPlaying) {
-                            NavigationBar(
-                                containerColor = ObsidianSurface.copy(alpha = 0.92f),
-                                contentColor = TextPrimary,
-                                windowInsets = WindowInsets.navigationBars
+                        AnimatedVisibility(
+                            visible = !useNavigationRail && !isOnNowPlaying,
+                            enter = slideInVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                initialOffsetY = { it }
+                            ) + fadeIn(tween(240)),
+                            exit = slideOutVertically(
+                                animationSpec = tween(200),
+                                targetOffsetY = { it }
+                            ) + fadeOut(tween(180))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
                             ) {
-                                val isLib = currentDestination?.hasRoute<LibraryRoute>() == true
-                                val isPl = currentDestination?.hasRoute<PlaylistsRoute>() == true ||
-                                    currentDestination?.hasRoute<PlaylistDetailRoute>() == true
-                                val isDsp = currentDestination?.hasRoute<DspStudioRoute>() == true
+                                val dockShape = RoundedCornerShape(28.dp)
+                                val dockBorderBrush = remember {
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.36f),
+                                            HyperCyan.copy(alpha = 0.45f),
+                                            ElectricViolet.copy(alpha = 0.38f),
+                                            PulseMagenta.copy(alpha = 0.28f)
+                                        )
+                                    )
+                                }
+                                val dockGlassBrush = remember {
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.11f),
+                                            ObsidianSurface.copy(alpha = 0.72f),
+                                            ObsidianSurface.copy(alpha = 0.86f)
+                                        )
+                                    )
+                                }
+                                NavigationBar(
+                                    containerColor = Color.Transparent,
+                                    contentColor = TextPrimary,
+                                    tonalElevation = 0.dp,
+                                    windowInsets = WindowInsets(0, 0, 0, 0),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(68.dp)
+                                        .shadow(
+                                            elevation = 18.dp,
+                                            shape = dockShape,
+                                            ambientColor = HyperCyan.copy(alpha = 0.30f),
+                                            spotColor = ElectricViolet.copy(alpha = 0.35f)
+                                        )
+                                        .clip(dockShape)
+                                        .background(dockGlassBrush)
+                                        .border(1.dp, dockBorderBrush, dockShape)
+                                ) {
+                                    val isLib = currentDestination?.hasRoute<LibraryRoute>() == true
+                                    val isPl = currentDestination?.hasRoute<PlaylistsRoute>() == true ||
+                                        currentDestination?.hasRoute<PlaylistDetailRoute>() == true
+                                    val isDsp = currentDestination?.hasRoute<DspStudioRoute>() == true
 
-                                NavigationBarItem(
-                                    selected = isLib,
-                                    onClick = {
-                                        haptics.lightClick()
-                                        navController.navigate(LibraryRoute) {
-                                            popUpTo(LibraryRoute) { inclusive = false }
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                    icon = { Icon(Icons.Rounded.LibraryMusic, contentDescription = "Library") },
-                                    label = { Text("Library") },
-                                    colors = auraNavItemColors(),
-                                    modifier = Modifier.testTag("nav_library")
-                                )
-                                NavigationBarItem(
-                                    selected = isPl,
-                                    onClick = {
-                                        haptics.lightClick()
-                                        navController.navigate(PlaylistsRoute) {
-                                            popUpTo(LibraryRoute)
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                    icon = { Icon(Icons.Rounded.QueueMusic, contentDescription = "Playlists") },
-                                    label = { Text("Playlists") },
-                                    colors = auraNavItemColors(),
-                                    modifier = Modifier.testTag("nav_playlists")
-                                )
-                                NavigationBarItem(
-                                    selected = isDsp,
-                                    onClick = {
-                                        haptics.lightClick()
-                                        navController.navigate(DspStudioRoute) {
-                                            popUpTo(LibraryRoute)
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                    icon = { Icon(Icons.Rounded.GraphicEq, contentDescription = "DSP Studio") },
-                                    label = { Text("DSP EQ") },
-                                    colors = auraNavItemColors(),
-                                    modifier = Modifier.testTag("nav_dsp")
-                                )
-                                NavigationBarItem(
-                                    selected = false,
-                                    onClick = {
-                                        haptics.lightClick()
-                                        navController.navigate(NowPlayingRoute) {
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                    icon = { Icon(Icons.Rounded.PlayCircle, contentDescription = "Now Playing") },
-                                    label = { Text("Player") },
-                                    colors = auraNavItemColors(),
-                                    modifier = Modifier.testTag("nav_player")
-                                )
+                                    NavigationBarItem(
+                                        selected = isLib,
+                                        onClick = {
+                                            haptics.lightClick()
+                                            navController.navigate(LibraryRoute) {
+                                                popUpTo(LibraryRoute) { inclusive = false }
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        icon = { Icon(Icons.Rounded.LibraryMusic, contentDescription = "Library") },
+                                        label = { Text("Library") },
+                                        colors = auraNavItemColors(),
+                                        modifier = Modifier.testTag("nav_library")
+                                    )
+                                    NavigationBarItem(
+                                        selected = isPl,
+                                        onClick = {
+                                            haptics.lightClick()
+                                            navController.navigate(PlaylistsRoute) {
+                                                popUpTo(LibraryRoute)
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        icon = { Icon(Icons.Rounded.QueueMusic, contentDescription = "Playlists") },
+                                        label = { Text("Playlists") },
+                                        colors = auraNavItemColors(),
+                                        modifier = Modifier.testTag("nav_playlists")
+                                    )
+                                    NavigationBarItem(
+                                        selected = isDsp,
+                                        onClick = {
+                                            haptics.lightClick()
+                                            navController.navigate(DspStudioRoute) {
+                                                popUpTo(LibraryRoute)
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        icon = { Icon(Icons.Rounded.GraphicEq, contentDescription = "DSP Studio") },
+                                        label = { Text("DSP EQ") },
+                                        colors = auraNavItemColors(),
+                                        modifier = Modifier.testTag("nav_dsp")
+                                    )
+                                    NavigationBarItem(
+                                        selected = false,
+                                        onClick = {
+                                            haptics.lightClick()
+                                            navController.navigate(NowPlayingRoute) {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        icon = { Icon(Icons.Rounded.PlayCircle, contentDescription = "Now Playing") },
+                                        label = { Text("Player") },
+                                        colors = auraNavItemColors(),
+                                        modifier = Modifier.testTag("nav_player")
+                                    )
+                                }
                             }
                         }
                     }
@@ -338,15 +413,51 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
                             val topClearance = 104.dp
                             val bottomClearance = innerPadding.calculateBottomPadding() + 20.dp
 
+                            val fluidSpring = spring<IntOffset>(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                            val fluidFloatSpring = spring<Float>(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+
                             NavHost(
                                 navController = navController,
                                 startDestination = LibraryRoute,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
+                                enterTransition = {
+                                    fadeIn(fluidFloatSpring) + scaleIn(
+                                        initialScale = 0.96f,
+                                        animationSpec = fluidFloatSpring
+                                    )
+                                },
+                                exitTransition = {
+                                    fadeOut(tween(180)) + scaleOut(
+                                        targetScale = 0.97f,
+                                        animationSpec = tween(180)
+                                    )
+                                },
+                                popEnterTransition = {
+                                    fadeIn(fluidFloatSpring) + scaleIn(
+                                        initialScale = 0.96f,
+                                        animationSpec = fluidFloatSpring
+                                    )
+                                },
+                                popExitTransition = {
+                                    fadeOut(tween(180)) + scaleOut(
+                                        targetScale = 0.97f,
+                                        animationSpec = tween(180)
+                                    )
+                                }
                             ) {
                                 composable<LibraryRoute> {
                                     LibraryScreen(
                                         tracks = filteredTracks,
                                         currentTrackId = playbackState.currentTrack?.id,
+                                        isPlaying = playbackState.isPlaying,
+                                        snapshot = viewModel.visualizerAnalyzer.snapshot,
+                                        frameTick = frameTick,
                                         favoriteIds = favoriteIds,
                                         playlists = playlists,
                                         searchQuery = searchQuery,
@@ -391,6 +502,9 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
                                         favoriteTracks = favoriteTracks,
                                         recentTracks = recentTracks,
                                         currentTrackId = playbackState.currentTrack?.id,
+                                        isPlaying = playbackState.isPlaying,
+                                        snapshot = viewModel.visualizerAnalyzer.snapshot,
+                                        frameTick = frameTick,
                                         favoriteIds = favoriteIds,
                                         onCreatePlaylist = { viewModel.createPlaylist(it) },
                                         onRenamePlaylist = { id, name -> viewModel.renamePlaylist(id, name) },
@@ -409,7 +523,14 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
                                     )
                                 }
 
-                                composable<PlaylistDetailRoute> { entry ->
+                                composable<PlaylistDetailRoute>(
+                                    enterTransition = {
+                                        slideInHorizontally(fluidSpring) { it / 3 } + fadeIn(fluidFloatSpring)
+                                    },
+                                    popExitTransition = {
+                                        slideOutHorizontally(fluidSpring) { it / 3 } + fadeOut(tween(180))
+                                    }
+                                ) { entry ->
                                     val route = entry.toRoute<PlaylistDetailRoute>()
                                     val playlistName by viewModel.observePlaylistName(route.playlistId)
                                         .collectAsStateWithLifecycle(initialValue = "Playlist")
@@ -420,6 +541,9 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
                                         playlistName = playlistName ?: "Playlist",
                                         tracks = playlistTracks,
                                         currentTrackId = playbackState.currentTrack?.id,
+                                        isPlaying = playbackState.isPlaying,
+                                        snapshot = viewModel.visualizerAnalyzer.snapshot,
+                                        frameTick = frameTick,
                                         onBack = { navController.popBackStack() },
                                         onPlayFromIndex = { index ->
                                             viewModel.playQueue(playlistTracks, index)
@@ -440,6 +564,9 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
                                     EqualizerScreen(
                                         dspState = dspState,
                                         presets = presets,
+                                        snapshot = viewModel.visualizerAnalyzer.snapshot,
+                                        frameTick = frameTick,
+                                        isPlaying = playbackState.isPlaying,
                                         onToggleEnabled = { viewModel.setDspEnabled(it) },
                                         onBandChange = { idx, db -> viewModel.setEqBand(idx, db) },
                                         onBassChange = { viewModel.setBassStrength(it) },
@@ -454,8 +581,21 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
                                 }
 
                                 composable<NowPlayingRoute>(
-                                    enterTransition = { slideInVertically { it / 2 } + fadeIn() },
-                                    exitTransition = { slideOutVertically { it / 2 } + fadeOut() }
+                                    enterTransition = {
+                                        slideInVertically(fluidSpring) { it / 2 } +
+                                            scaleIn(initialScale = 0.94f, animationSpec = fluidFloatSpring) +
+                                            fadeIn(fluidFloatSpring)
+                                    },
+                                    exitTransition = {
+                                        slideOutVertically(fluidSpring) { it / 2 } +
+                                            scaleOut(targetScale = 0.94f, animationSpec = tween(200)) +
+                                            fadeOut(tween(200))
+                                    },
+                                    popExitTransition = {
+                                        slideOutVertically(fluidSpring) { it / 2 } +
+                                            scaleOut(targetScale = 0.94f, animationSpec = tween(200)) +
+                                            fadeOut(tween(200))
+                                    }
                                 ) {
                                     val activeTrack = playbackState.currentTrack
                                     val isFav = activeTrack?.id?.let { it in favoriteIds } ?: false
@@ -513,11 +653,11 @@ fun AuraPulseApp(viewModel: AuraPulseViewModel) {
                 }
             }
 
-            // Full-screen Video Opening Splash Screen
+            // Full-screen Video Opening Splash Screen (zero enter fade so it is solid from frame 0)
             AnimatedVisibility(
                 visible = showOpeningSplash,
-                enter = fadeIn(tween(150)),
-                exit = fadeOut(tween(420))
+                enter = EnterTransition.None,
+                exit = fadeOut(tween(380))
             ) {
                 OpeningSplashScreen(
                     onFinished = { showOpeningSplash = false },

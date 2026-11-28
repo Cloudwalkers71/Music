@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.model.AudioTrack
+import com.example.model.SpectrumSnapshot
 import com.example.model.formatDuration
 import com.example.ui.haptics.LocalHapticController
 import com.example.ui.theme.ElectricViolet
@@ -46,6 +49,7 @@ import com.example.ui.theme.GlassBorder
 import com.example.ui.theme.GlassElevated
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.HyperCyan
+import com.example.ui.theme.OledBlack
 import com.example.ui.theme.PulseMagenta
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -54,7 +58,10 @@ import com.example.ui.theme.TextSecondary
 fun TrackRow(
     track: AudioTrack,
     isCurrent: Boolean,
+    isPlaying: Boolean,
     isFavorite: Boolean,
+    snapshot: SpectrumSnapshot?,
+    frameTick: State<Long>?,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onPlayNext: () -> Unit,
@@ -63,20 +70,22 @@ fun TrackRow(
 ) {
     val haptics = LocalHapticController.current
     var menuExpanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
 
+    val rowShape = RoundedCornerShape(18.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(
-                if (isCurrent) ElectricViolet.copy(alpha = 0.16f) else GlassSurface.copy(alpha = 0.72f)
+            .fluidPressScale(interactionSource, pressedScale = 0.97f)
+            .liquidGlass(
+                shape = rowShape,
+                baseColor = if (isCurrent) ElectricViolet.copy(alpha = 0.24f) else GlassSurface.copy(alpha = 0.62f),
+                accentRim = if (isCurrent) HyperCyan else null
             )
-            .border(
-                width = 1.dp,
-                color = if (isCurrent) ElectricViolet.copy(alpha = 0.55f) else GlassBorder,
-                shape = RoundedCornerShape(18.dp)
-            )
-            .clickable {
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(color = HyperCyan)
+            ) {
                 haptics?.lightClick()
                 onClick()
             }
@@ -85,26 +94,45 @@ fun TrackRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (track.artworkUriString != null) {
-            AsyncImage(
-                model = track.artworkUriString,
-                contentDescription = "${track.title} cover",
-                placeholder = painterResource(R.drawable.img_default_album_art),
-                error = painterResource(R.drawable.img_default_album_art),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(RoundedCornerShape(12.dp))
-            )
-        } else {
-            Image(
-                painter = painterResource(R.drawable.img_default_album_art),
-                contentDescription = "Default album cover",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(RoundedCornerShape(12.dp))
-            )
+        Box(
+            modifier = Modifier
+                .size(50.dp)
+                .clip(RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (track.artworkUriString != null) {
+                AsyncImage(
+                    model = track.artworkUriString,
+                    contentDescription = "${track.title} cover",
+                    placeholder = painterResource(R.drawable.img_default_album_art),
+                    error = painterResource(R.drawable.img_default_album_art),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+            } else {
+                Image(
+                    painter = painterResource(R.drawable.img_default_album_art),
+                    contentDescription = "Default album cover",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
+
+            if (isCurrent && snapshot != null && frameTick != null) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(OledBlack.copy(alpha = 0.58f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MiniEqualizerBars(
+                        snapshot = snapshot,
+                        frameTick = frameTick,
+                        isPlaying = isPlaying,
+                        modifier = Modifier.size(width = 24.dp, height = 18.dp)
+                    )
+                }
+            }
         }
 
         Column(

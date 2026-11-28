@@ -17,10 +17,10 @@ private val Context.dspDataStore: DataStore<Preferences> by preferencesDataStore
 data class PersistedDspSettings(
     val isEnabled: Boolean = true,
     val activePresetName: String = "Atmos Vibe",
-    val bandLevelsDb: List<Float> = listOf(3.5f, 1.5f, -0.5f, 2.5f, 4.0f),
-    val bassStrength: Float = 0.48f,
-    val trebleStrength: Float = 0.40f,
-    val virtualizerStrength: Float = 0.65f,
+    val bandLevelsDb: List<Float> = listOf(2.2f, 0.4f, -0.6f, 1.6f, 2.8f),
+    val bassStrength: Float = 0.34f,
+    val trebleStrength: Float = 0.30f,
+    val virtualizerStrength: Float = 0.42f,
     val repeatMode: RepeatModeState = RepeatModeState.OFF,
     val shuffleEnabled: Boolean = false
 )
@@ -43,7 +43,7 @@ class DspPreferencesRepository(private val context: Context) {
             ?.split(",")
             ?.mapNotNull { it.toFloatOrNull() }
             ?.takeIf { it.size == 5 }
-            ?: listOf(3.5f, 1.5f, -0.5f, 2.5f, 4.0f)
+            ?: listOf(2.2f, 0.4f, -0.6f, 1.6f, 2.8f)
 
         val repeat = prefs[Keys.REPEAT_MODE]?.let { raw ->
             runCatching { RepeatModeState.valueOf(raw) }.getOrNull()
@@ -53,9 +53,9 @@ class DspPreferencesRepository(private val context: Context) {
             isEnabled = prefs[Keys.DSP_ENABLED] ?: true,
             activePresetName = prefs[Keys.PRESET_NAME] ?: "Atmos Vibe",
             bandLevelsDb = bands,
-            bassStrength = prefs[Keys.BASS_STRENGTH] ?: 0.48f,
-            trebleStrength = prefs[Keys.TREBLE_STRENGTH] ?: 0.40f,
-            virtualizerStrength = prefs[Keys.VIRTUALIZER_STRENGTH] ?: 0.65f,
+            bassStrength = prefs[Keys.BASS_STRENGTH] ?: 0.34f,
+            trebleStrength = prefs[Keys.TREBLE_STRENGTH] ?: 0.30f,
+            virtualizerStrength = prefs[Keys.VIRTUALIZER_STRENGTH] ?: 0.42f,
             repeatMode = repeat,
             shuffleEnabled = prefs[Keys.SHUFFLE_ENABLED] ?: false
         )

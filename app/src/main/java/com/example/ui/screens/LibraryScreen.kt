@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,7 +68,9 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.model.AudioTrack
 import com.example.model.PlaylistSummary
+import com.example.model.SpectrumSnapshot
 import com.example.ui.components.TrackRow
+import com.example.ui.components.fluidPressScale
 import com.example.ui.haptics.LocalHapticController
 import com.example.ui.theme.ElectricViolet
 import com.example.ui.theme.EmeraldMint
@@ -86,6 +90,9 @@ import com.example.ui.viewmodel.LibraryTab
 fun LibraryScreen(
     tracks: List<AudioTrack>,
     currentTrackId: Long?,
+    isPlaying: Boolean,
+    snapshot: SpectrumSnapshot,
+    frameTick: State<Long>,
     favoriteIds: Set<Long>,
     playlists: List<PlaylistSummary>,
     searchQuery: String,
@@ -395,7 +402,10 @@ fun LibraryScreen(
                         TrackRow(
                             track = track,
                             isCurrent = track.id == currentTrackId,
+                            isPlaying = isPlaying,
                             isFavorite = track.id in favoriteIds,
+                            snapshot = snapshot,
+                            frameTick = frameTick,
                             onClick = { onPlayTrackList(tracks, index) },
                             onToggleFavorite = { onToggleFavorite(track) },
                             onPlayNext = { onPlayNext(track) },
@@ -554,13 +564,22 @@ private fun GroupCardRow(
     artworkUri: String?,
     onPlayAll: () -> Unit
 ) {
+    val haptics = LocalHapticController.current
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .fluidPressScale(interactionSource, pressedScale = 0.97f)
             .clip(RoundedCornerShape(18.dp))
             .background(GlassSurface.copy(alpha = 0.8f))
             .border(1.dp, GlassBorder, RoundedCornerShape(18.dp))
-            .clickable(onClick = onPlayAll)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(color = HyperCyan)
+            ) {
+                haptics?.lightClick()
+                onPlayAll()
+            }
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)

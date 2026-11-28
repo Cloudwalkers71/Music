@@ -7,12 +7,15 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,6 +101,7 @@ fun DynamicIslandOverlay(
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalHapticController.current
+    val interactionSource = remember { MutableInteractionSource() }
     val targetWidth by animateDpAsState(
         targetValue = if (expanded) 380.dp else 256.dp,
         animationSpec = spring(
@@ -123,35 +128,57 @@ fun DynamicIslandOverlay(
             .padding(top = 8.dp, start = 14.dp, end = 14.dp),
         contentAlignment = Alignment.TopCenter
     ) {
+        val islandShape = RoundedCornerShape(targetRadius)
         Surface(
             modifier = Modifier
                 .widthIn(max = targetWidth)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(targetRadius))
+                .fluidPressScale(interactionSource, pressedScale = 0.96f)
+                .clip(islandShape)
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
+                            OledBlack.copy(alpha = 0.76f)
+                        )
+                    ),
+                    shape = islandShape
+                )
                 .border(
                     width = 1.dp,
                     brush = Brush.horizontalGradient(
                         colors = listOf(
-                            ElectricViolet.copy(alpha = glowAlpha),
+                            androidx.compose.ui.graphics.Color.White.copy(alpha = 0.32f),
                             HyperCyan.copy(alpha = glowAlpha),
-                            PulseMagenta.copy(alpha = glowAlpha * 0.8f)
+                            ElectricViolet.copy(alpha = glowAlpha),
+                            PulseMagenta.copy(alpha = glowAlpha * 0.85f)
                         )
                     ),
-                    shape = RoundedCornerShape(targetRadius)
+                    shape = islandShape
                 )
-                .clickable {
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(color = HyperCyan)
+                ) {
                     haptics?.lightClick()
                     onToggleExpanded()
                 }
                 .testTag("dynamic_island_pill"),
-            shape = RoundedCornerShape(targetRadius),
-            color = OledBlack.copy(alpha = 0.92f),
-            tonalElevation = 10.dp,
+            shape = islandShape,
+            color = androidx.compose.ui.graphics.Color.Transparent,
+            tonalElevation = 8.dp,
             shadowElevation = 18.dp
         ) {
             AnimatedContent(
                 targetState = expanded,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                transitionSpec = {
+                    (fadeIn(spring(stiffness = Spring.StiffnessMedium)) +
+                        scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)))
+                        .togetherWith(
+                            fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
+                                scaleOut(targetScale = 0.94f)
+                        )
+                },
                 label = "islandContent"
             ) { isExpanded ->
                 if (!isExpanded) {

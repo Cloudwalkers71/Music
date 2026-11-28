@@ -71,20 +71,20 @@ data class DspUiState(
     val bands: List<EqBandInfo> = defaultEqBands(),
     val minDb: Float = -15f,
     val maxDb: Float = 15f,
-    val bassStrength: Float = 0.48f,      // 0f..1f
-    val trebleStrength: Float = 0.40f,    // 0f..1f
-    val virtualizerStrength: Float = 0.65f, // 0f..1f (Dolby Atmos-style 3D stage)
+    val bassStrength: Float = 0.34f,      // 0f..1f
+    val trebleStrength: Float = 0.30f,    // 0f..1f
+    val virtualizerStrength: Float = 0.42f, // 0f..1f (Dolby Atmos-style 3D stage)
     val hardwareEqSupported: Boolean = true,
     val hardwareBassSupported: Boolean = true,
     val hardwareVirtualizerSupported: Boolean = true
 )
 
 fun defaultEqBands(): List<EqBandInfo> = listOf(
-    EqBandInfo(0, 60, "60Hz", 3.5f),
-    EqBandInfo(1, 230, "230Hz", 1.5f),
-    EqBandInfo(2, 910, "910Hz", -0.5f),
-    EqBandInfo(3, 3600, "3.6kHz", 2.5f),
-    EqBandInfo(4, 14000, "14kHz", 4.0f)
+    EqBandInfo(0, 60, "60Hz", 2.2f),
+    EqBandInfo(1, 230, "230Hz", 0.4f),
+    EqBandInfo(2, 910, "910Hz", -0.6f),
+    EqBandInfo(3, 3600, "3.6kHz", 1.6f),
+    EqBandInfo(4, 14000, "14kHz", 2.8f)
 )
 
 @Immutable

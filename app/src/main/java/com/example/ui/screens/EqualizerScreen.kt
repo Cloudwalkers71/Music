@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +70,10 @@ import androidx.compose.ui.unit.dp
 import com.example.model.DspUiState
 import com.example.model.EqBandInfo
 import com.example.model.EqPreset
+import com.example.model.SpectrumSnapshot
+import com.example.ui.components.LiveEqualizerBarsCanvas
+import com.example.ui.components.fluidPressScale
+import com.example.ui.components.liquidGlass
 import com.example.ui.haptics.LocalHapticController
 import com.example.ui.theme.ElectricViolet
 import com.example.ui.theme.EmeraldMint
@@ -84,6 +90,9 @@ import kotlin.math.roundToInt
 fun EqualizerScreen(
     dspState: DspUiState,
     presets: List<EqPreset>,
+    snapshot: SpectrumSnapshot,
+    frameTick: State<Long>,
+    isPlaying: Boolean,
     onToggleEnabled: (Boolean) -> Unit,
     onBandChange: (Int, Float) -> Unit,
     onBassChange: (Float) -> Unit,
@@ -116,9 +125,11 @@ fun EqualizerScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(GlassSurface)
-                    .border(1.dp, GlassBorder, RoundedCornerShape(22.dp))
+                    .liquidGlass(
+                        shape = RoundedCornerShape(22.dp),
+                        baseColor = GlassSurface.copy(alpha = 0.72f),
+                        accentRim = if (dspState.isEnabled) HyperCyan else null
+                    )
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -176,6 +187,49 @@ fun EqualizerScreen(
             }
         }
 
+        // Live Output Spectrum Equalizer Bars Card
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlass(
+                        shape = RoundedCornerShape(24.dp),
+                        baseColor = GlassSurface.copy(alpha = 0.68f),
+                        accentRim = if (isPlaying) HyperCyan else null
+                    )
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Live Spectrum Analyzer",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = if (isPlaying) "LIVE" else "STANDBY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isPlaying) EmeraldMint else TextSecondary
+                    )
+                }
+                LiveEqualizerBarsCanvas(
+                    snapshot = snapshot,
+                    frameTick = frameTick,
+                    isPlaying = isPlaying,
+                    barCount = 30,
+                    showMirrorReflection = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(74.dp)
+                        .testTag("dsp_live_bars")
+                )
+            }
+        }
+
         // Preset Carousel
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,8 +246,10 @@ fun EqualizerScreen(
                 ) {
                     presets.forEach { preset ->
                         val selected = dspState.isEnabled && dspState.activePresetName == preset.name
+                        val chipInteraction = remember { MutableInteractionSource() }
                         Row(
                             modifier = Modifier
+                                .fluidPressScale(chipInteraction, pressedScale = 0.94f)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(
                                     if (selected) ElectricViolet.copy(alpha = 0.28f) else GlassSurface
@@ -203,7 +259,10 @@ fun EqualizerScreen(
                                     if (selected) HyperCyan else GlassBorder,
                                     RoundedCornerShape(14.dp)
                                 )
-                                .clickable {
+                                .clickable(
+                                    interactionSource = chipInteraction,
+                                    indication = androidx.compose.material3.ripple(color = HyperCyan)
+                                ) {
                                     haptics?.lightClick()
                                     onApplyPreset(preset)
                                 }

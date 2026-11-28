@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +41,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.AudioTrack
+import com.example.model.SpectrumSnapshot
 import com.example.model.formatDuration
+import com.example.ui.components.MiniEqualizerBars
+import com.example.ui.components.fluidPressScale
 import com.example.ui.haptics.LocalHapticController
 import com.example.ui.theme.ElectricViolet
 import com.example.ui.theme.GlassBorder
@@ -53,6 +59,9 @@ fun PlaylistDetailScreen(
     playlistName: String,
     tracks: List<AudioTrack>,
     currentTrackId: Long?,
+    isPlaying: Boolean,
+    snapshot: SpectrumSnapshot,
+    frameTick: State<Long>,
     onBack: () -> Unit,
     onPlayFromIndex: (Int) -> Unit,
     onMoveTrack: (Int, Int) -> Unit,
@@ -150,9 +159,11 @@ fun PlaylistDetailScreen(
         } else {
             itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
                 val isCurrent = track.id == currentTrackId
+                val rowInteraction = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .fluidPressScale(rowInteraction, pressedScale = 0.97f)
                         .clip(RoundedCornerShape(16.dp))
                         .background(if (isCurrent) ElectricViolet.copy(alpha = 0.16f) else GlassSurface)
                         .border(
@@ -160,7 +171,10 @@ fun PlaylistDetailScreen(
                             if (isCurrent) ElectricViolet.copy(alpha = 0.55f) else GlassBorder,
                             RoundedCornerShape(16.dp)
                         )
-                        .clickable {
+                        .clickable(
+                            interactionSource = rowInteraction,
+                            indication = androidx.compose.material3.ripple(color = HyperCyan)
+                        ) {
                             haptics?.lightClick()
                             onPlayFromIndex(index)
                         }
@@ -168,11 +182,20 @@ fun PlaylistDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = String.format("%02d", index + 1),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isCurrent) HyperCyan else TextSecondary
-                    )
+                    if (isCurrent) {
+                        MiniEqualizerBars(
+                            snapshot = snapshot,
+                            frameTick = frameTick,
+                            isPlaying = isPlaying,
+                            modifier = Modifier.size(width = 20.dp, height = 16.dp)
+                        )
+                    } else {
+                        Text(
+                            text = String.format("%02d", index + 1),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = track.title,

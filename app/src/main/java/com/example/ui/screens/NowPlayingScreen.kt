@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,6 +79,8 @@ import com.example.model.RepeatModeState
 import com.example.model.SpectrumSnapshot
 import com.example.model.formatDuration
 import com.example.ui.components.CircularSpectrumVisualizer
+import com.example.ui.components.LiveEqualizerBarsCanvas
+import com.example.ui.components.fluidPressScale
 import com.example.ui.haptics.LocalHapticController
 import com.example.ui.theme.ElectricViolet
 import com.example.ui.theme.EmeraldMint
@@ -195,8 +198,8 @@ fun NowPlayingScreen(
         // Centerpiece: Circular Spectrum Visualizer + Beat-Pulsing Album Artwork
         Box(
             modifier = Modifier
-                .widthIn(max = 330.dp)
-                .fillMaxWidth(0.84f)
+                .widthIn(max = 276.dp)
+                .fillMaxWidth(0.74f)
                 .aspectRatio(1f),
             contentAlignment = Alignment.Center
         ) {
@@ -215,7 +218,7 @@ fun NowPlayingScreen(
                         @Suppress("UNUSED_VARIABLE")
                         val tick = frameTick.value
                         val beatScale = if (playbackState.isPlaying) {
-                            1f + snapshot.beatPulse * 0.055f
+                            1f + snapshot.beatPulse * 0.06f
                         } else 1f
                         scaleX = beatScale
                         scaleY = beatScale
@@ -246,6 +249,20 @@ fun NowPlayingScreen(
                 }
             }
         }
+
+        // On-Screen Live Equalizer of Bars with Peak-Hold Gravity & Mirror Reflection
+        LiveEqualizerBarsCanvas(
+            snapshot = snapshot,
+            frameTick = frameTick,
+            isPlaying = playbackState.isPlaying,
+            barCount = 28,
+            showMirrorReflection = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .padding(horizontal = 6.dp)
+                .testTag("now_playing_live_bars")
+        )
 
         // Track Title, Artist, Favorite & Isolated Progress Scrubber
         Column(
@@ -339,24 +356,47 @@ fun NowPlayingScreen(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(ElectricViolet, HyperCyan, PulseMagenta)))
-                    .clickable {
-                        haptics?.playbackToggle()
-                        onTogglePlayPause()
-                    }
-                    .testTag("now_playing_play_pause_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
-                    tint = TextPrimary,
-                    modifier = Modifier.size(38.dp)
+            val playInteraction = remember { MutableInteractionSource() }
+            Box(contentAlignment = Alignment.Center) {
+                // Rhythm-reactive outer beat halo behind hero play button
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .graphicsLayer {
+                            @Suppress("UNUSED_VARIABLE")
+                            val tick = frameTick.value
+                            val beat = if (playbackState.isPlaying) snapshot.beatPulse else 0f
+                            val haloScale = 0.94f + beat * 0.24f
+                            scaleX = haloScale
+                            scaleY = haloScale
+                            alpha = if (playbackState.isPlaying) 0.28f + beat * 0.45f else 0.12f
+                        }
+                        .clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(ElectricViolet, PulseMagenta.copy(alpha = 0.4f), Color.Transparent)))
                 )
+                Box(
+                    modifier = Modifier
+                        .size(70.dp)
+                        .fluidPressScale(playInteraction, pressedScale = 0.90f)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(ElectricViolet, HyperCyan, PulseMagenta)))
+                        .clickable(
+                            interactionSource = playInteraction,
+                            indication = androidx.compose.material3.ripple(color = TextPrimary)
+                        ) {
+                            haptics?.playbackToggle()
+                            onTogglePlayPause()
+                        }
+                        .testTag("now_playing_play_pause_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
+                        tint = TextPrimary,
+                        modifier = Modifier.size(38.dp)
+                    )
+                }
             }
 
             IconButton(
