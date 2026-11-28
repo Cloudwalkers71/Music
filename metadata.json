@@ -1,0 +1,6 @@
+{
+  "name": "Music Player",
+  "description": "Offline rhythm-reactive Music Player with live multi-band EQ, Bass/Treble/3D Spatializer, Dynamic Island, aurora visualizer, haptic feedback, and Media3 lock-screen controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
